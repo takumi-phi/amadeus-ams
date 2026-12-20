@@ -154,7 +154,35 @@ function paint(res, animate) {
   document.getElementById('app').replaceChildren(node);
 }
 
-render();
+// ---- A-UI-01 起動演出（Amadeus共通。?splash=1 で必ず表示） ----------------
+// 三つの信号線が一点に収束し、選ばれた一本だけが先へ伸びる。タップ・キーで飛ばせる。
+const SPLASH = { enabled: true, ms: 1900, oncePerLaunch: true };
+const SPLASH_SEEN = 'ams.splashShown';
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+async function splash() {
+  const force = params.has('splash');
+  let seen = false;
+  try { seen = sessionStorage.getItem(SPLASH_SEEN) === '1'; } catch {}
+  if (!force && (!SPLASH.enabled || (SPLASH.oncePerLaunch && seen))) return;
+  try { sessionStorage.setItem(SPLASH_SEEN, '1'); } catch {}
+  const s = document.getElementById('splash');
+  s.hidden = false;
+  let skip;
+  const skipped = new Promise((r) => { skip = r; });
+  s.addEventListener('pointerdown', skip, { once: true });
+  addEventListener('keydown', skip, { once: true });
+  await Promise.race([wait(reduced.matches ? 400 : SPLASH.ms), skipped]);
+  removeEventListener('keydown', skip);
+  s.classList.add('out');
+  await wait(reduced.matches ? 0 : 350);
+  s.hidden = true;
+}
+
+// 演出の裏で取得を済ませ、演出が明けた瞬間にカードの登場アニメーションを始める
+const [first] = await Promise.all([load(), splash()]);
+paint(first, true);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {});
