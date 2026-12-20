@@ -1,0 +1,141 @@
+import { buildView, jpDate, jpTime } from './view.js';
+import { SCENARIOS, mockResponse } from './mock.js';
+
+// 試作（②）は架空データだけを読む。③では load() をサーバー経由の取得に差し替える。
+function todayJST() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+const params = new URLSearchParams(location.search);
+let scenario = SCENARIOS.some((s) => s.id === params.get('s')) ? params.get('s') : 'normal';
+let changesOpen = false;
+
+async function load() {
+  return mockResponse(scenario, todayJST());
+}
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) {
+    if (c == null || c === false) continue;
+    node.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return node;
+}
+
+function sourceLink(href, label = '原典を開く') {
+  return el('a', { class: 'src', href, target: '_blank', rel: 'noopener noreferrer' }, label);
+}
+
+function switcher() {
+  return el('section', { class: 'switch', 'aria-label': '試作用の状態切替' },
+    el('div', { class: 'switch-label' }, '試作用：状態（本番には出ない）'),
+    el('div', { class: 'switch-row' },
+      SCENARIOS.map((s) => el('button', {
+        type: 'button', class: 'pill', 'aria-pressed': String(s.id === scenario),
+        onclick: () => { scenario = s.id; history.replaceState(null, '', `?s=${s.id}`); render(); }
+      }, s.label))
+    )
+  );
+}
+
+function fetchChip(v) {
+  const map = { ok: ['取得 成功', 'ok'], partial: ['一部未確認', 'warn'], stale: ['前回分を表示', 'info'], missing: ['生成記録なし', 'warn'], failed: ['取得 失敗', 'error'] };
+  const [label, tone] = map[v.status];
+  return el('span', { class: `chip chip-${tone}` }, label);
+}
+
+function banner(b, tone, onRetry) {
+  return el('div', { class: `banner banner-${tone}`, role: 'status' },
+    el('div', { class: 'banner-title' }, b.title),
+    el('div', { class: 'banner-body' }, b.body),
+    b.retry ? el('div', { class: 'banner-actions' },
+      el('button', { type: 'button', class: 'btn', onclick: onRetry }, '再試行'),
+      el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
+    ) : null
+  );
+}
+
+function card(item, i) {
+  const hero = i === 0;
+  return el('article', { class: hero ? 'card hero' : 'card' },
+    el('div', { class: 'card-head' },
+      el('span', { class: 'kubun' }, `${i + 1}　${item.区分}`),
+      item.dueLabel ? el('span', { class: item.dueLabel === '期限切れ' ? 'due due-over' : 'due' }, item.dueLabel) : null
+    ),
+    el(hero ? 'h2' : 'h3', { class: 'card-text' }, item.本文),
+    item.完了の目安 ? el('p', { class: 'card-done' }, `完了の目安：${item.完了の目安}`) : null,
+    el('div', { class: 'card-foot' },
+      el('span', {}, `根拠：${item.根拠区分 || '未確認'}`),
+      sourceLink(item.原典)
+    )
+  );
+}
+
+function view(v) {
+  const main = el('main', { class: 'wrap' });
+  main.append(switcher());
+
+  main.append(el('header', { class: 'head' },
+    el('div', { class: 'head-row' }, el('span', { class: 'brand' }, 'AMS｜社長室'), fetchChip(v)),
+    el('h1', {}, `${jpDate(v.date)}の対応`),
+    el('p', { class: 'meta' },
+      v.status === 'failed' ? `最終取得 失敗 ${jpTime(v.fetchedAt)}`
+        : v.status === 'missing' ? `最終確認 ${jpTime(v.fetchedAt)} ／ 本日分の生成記録なし`
+        : `原典の更新 ${jpTime(v.updatedAt)} ／ 取得 ${jpTime(v.fetchedAt)}`)
+  ));
+
+  const retry = () => render();
+  if (v.banner) main.append(banner(v.banner, v.banner.tone, retry));
+  for (const w of v.warnings || []) main.append(banner({ ...w, retry: false }, 'warn', retry));
+
+  if (v.status === 'failed' || v.status === 'missing') return main;
+
+  if (v.isZero) {
+    main.append(el('div', { class: 'zero' },
+      el('h2', {}, '今日の対応なし'),
+      el('p', {}, '本日分は正常に取得済み。拓未が動く案件、判断や確認が必要な案件はありません。')
+    ));
+  }
+
+  const list = el('div', { class: v.status === 'stale' ? 'cards stale' : 'cards' });
+  v.top.forEach((item, i) => list.append(card(item, i)));
+  main.append(list);
+
+  if (v.restCount > 0) {
+    main.append(el('div', { class: 'more' },
+      el('span', {}, `ほか${v.restCount}件の本人対応`), el('span', { class: 'more-go' }, '原典で確認 ›')));
+  }
+
+  if (v.changes.length) {
+    const sec = el('section', { class: 'changes' },
+      el('button', { type: 'button', class: 'changes-toggle', 'aria-expanded': String(changesOpen), onclick: () => { changesOpen = !changesOpen; render(); } },
+        el('span', {}, `前回からの変化（${v.changes.length}件・対応不要）`), el('span', { class: 'more-go' }, changesOpen ? '閉じる' : '開く'))
+    );
+    if (changesOpen) {
+      sec.append(el('ul', {}, v.changes.map((c) => el('li', {}, c.本文, '　', sourceLink(c.原典, '原典')))));
+    }
+    main.append(sec);
+  }
+
+  main.append(el('footer', { class: 'foot' }, '表示は読み取り専用。リンクを開いても承認・完了にはならない。架空データによる試作。'));
+  return main;
+}
+
+async function render() {
+  const res = await load();
+  const v = buildView(res, todayJST());
+  document.getElementById('app').replaceChildren(view(v));
+}
+
+render();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
