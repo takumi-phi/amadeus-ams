@@ -37,7 +37,8 @@ export function buildView(res, today) {
   }
 
   const date = todayRecord ? today : prevDate;
-  const record = todayRecord || records.find((r) => r.対象日 === prevDate);
+  const dayRecords = records.filter((r) => r.対象日 === date);
+  const record = dayRecords[0];
   const dayRows = rows.filter((r) => r.対象日 === date);
 
   const candidates = dayRows.filter((r) => ACTION_KINDS.includes(r.区分) && !CLOSED.has(r.状態));
@@ -49,16 +50,29 @@ export function buildView(res, today) {
   const rest = actions.slice(TOP_N);
   const changes = dayRows.filter((r) => r.区分 === CHANGE_KIND && r.原典);
 
-  const warnings = [];
-  const overdueOutside = rest.filter((r) => r.期限 && r.期限 < today);
-  if (overdueOutside.length) {
-    warnings.push({ title: `期限切れの案件が上の${TOP_N}件の外に${overdueOutside.length}件あります`, body: overdueOutside.map((r) => r.本文).join('／') });
+  // 取得・生成が「完全」と言えない理由。一つでもあれば「今日の対応なし」は出さない。
+  const incomplete = [];
+  if (dayRecords.length > 1) {
+    incomplete.push({ title: `生成記録が${dayRecords.length}件あります`, body: '同じ日の生成が重複しています。どの内容が正しいか確認できないため、一覧を確定扱いにしません。' });
   }
   if (record.根拠区分 === '未確認') {
-    warnings.push({ title: '確認できていない案件があります', body: record.完了の目安 || '読めなかった原典があります。下の一覧に含まれていない案件があります。' });
+    incomplete.push({ title: '確認できていない案件があります', body: record.完了の目安 || '読めなかった原典があります。下の一覧に含まれていない案件があります。' });
   }
   if (noSource.length) {
-    warnings.push({ title: `原典リンクのない項目を${noSource.length}件表示していません`, body: '原典で確かめられない項目は表示しない決まりです。' });
+    incomplete.push({ title: `原典リンクのない項目を${noSource.length}件表示していません`, body: '原典で確かめられない項目は表示しない決まりです。' });
+  }
+  const declared = declaredCount(record);
+  if (declared !== null && dayRecords.length === 1 && declared !== candidates.length) {
+    incomplete.push({ title: '件数が生成記録と合いません', body: `生成記録は本人対応${declared}件、読み取れたのは${candidates.length}件です。取りこぼしの可能性があります。` });
+  }
+
+  const warnings = [...incomplete];
+  // 上段の外にある「期限切れ・本日期限」を警告する（取得の成否とは別。status は変えない）
+  const urgentOutside = rest.filter((r) => r.期限 && r.期限 <= today);
+  if (urgentOutside.length) {
+    const over = urgentOutside.filter((r) => r.期限 < today).length;
+    const label = over === urgentOutside.length ? '期限切れ' : over === 0 ? '本日期限' : '期限切れ・本日期限';
+    warnings.unshift({ title: `${label}の案件が上の${TOP_N}件の外に${urgentOutside.length}件あります`, body: urgentOutside.map((r) => r.本文).join('／') });
   }
 
   let banner = null;
@@ -66,10 +80,12 @@ export function buildView(res, today) {
   if (!todayRecord) {
     status = 'stale';
     banner = { tone: 'info', title: `これは前回分（${jpDate(date)}）です`, body: '本日分の生成記録がまだありません。期限や状態が変わっている可能性があります。', retry: true };
-  } else if (record.根拠区分 === '未確認' || noSource.length) {
-    // 期限切れの警告は取得の成否ではないので、ここでは扱わない
+  } else if (incomplete.length) {
     status = 'partial';
   }
+
+  // 「今日の対応なし」は、当日の生成記録が1件・申告0件・読み取り0件・不完全の理由なし、のときだけ
+  const isZero = status === 'ok' && dayRecords.length === 1 && declared === 0 && candidates.length === 0;
 
   return {
     status,
@@ -81,8 +97,16 @@ export function buildView(res, today) {
     top: top.map(decorate(today)),
     restCount: rest.length,
     changes,
-    isZero: actions.length === 0 && status !== 'stale'
+    isZero,
+    // 対応0件だが「対応なし」と言い切れないとき、画面で空欄にしないための目印
+    unconfirmedEmpty: actions.length === 0 && !isZero
   };
+}
+
+// 生成記録の「本人対応N件」を読む。書かれていなければ null（＝確かめられない）
+export function declaredCount(record) {
+  const m = /本人対応\s*(\d+)\s*件/.exec((record && record.完了の目安) || '');
+  return m ? Number(m[1]) : null;
 }
 
 function rank(r) {

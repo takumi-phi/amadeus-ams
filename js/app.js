@@ -110,6 +110,12 @@ function view(v) {
       el('h2', {}, '今日の対応なし'),
       el('p', {}, '本日分は正常に取得済み。拓未が動く案件、判断や確認が必要な案件はありません。')
     ));
+  } else if (v.unconfirmedEmpty) {
+    // 0件でも「対応なし」と言い切れない場合。空欄にせず、言い切れない理由は上の警告に出す
+    main.append(el('div', { class: 'zero zero-unsure' },
+      el('h2', {}, '表示できる対応はありません'),
+      el('p', {}, '上の理由により、「今日の対応なし」とは確認できていません。必要なら社長室で原典を確認してください。')
+    ));
   }
 
   const list = el('div', { class: v.status === 'stale' ? 'cards stale' : 'cards' });
