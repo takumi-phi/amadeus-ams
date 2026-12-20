@@ -56,7 +56,7 @@ function banner(b, tone, onRetry) {
     el('div', { class: 'banner-title' }, b.title),
     el('div', { class: 'banner-body' }, b.body),
     b.retry ? el('div', { class: 'banner-actions' },
-      el('button', { type: 'button', class: 'btn', onclick: onRetry }, '再試行'),
+      el('button', { type: 'button', class: 'btn', onclick: (e) => onRetry(e.currentTarget) }, el('span', { class: 'btn-spin', 'aria-hidden': 'true' }), el('span', { class: 'btn-label' }, '再試行')),
       el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
     ) : null
   );
@@ -79,7 +79,7 @@ function card(item, i) {
 }
 
 function view(v) {
-  const main = el('main', { class: 'wrap' });
+  const main = el('main', { class: animateNext ? 'wrap enter' : 'wrap' });
   main.append(switcher());
 
   main.append(el('header', { class: 'head' },
@@ -91,7 +91,15 @@ function view(v) {
         : `原典の更新 ${jpTime(v.updatedAt)} ／ 取得 ${jpTime(v.fetchedAt)}`)
   ));
 
-  const retry = () => render();
+  const retry = async (btn) => {
+    // 押したことが分かるよう、最低0.45秒は「再取得中」を見せる
+    btn.disabled = true;
+    btn.classList.add('is-busy');
+    btn.querySelector('.btn-label').textContent = '再取得中…';
+    // 取得と最短表示時間の両方を待ってから描き直す（先に描くとボタンごと消えて、押した手応えがなくなる）
+    const [res] = await Promise.all([load(), new Promise((r) => setTimeout(r, 450))]);
+    paint(res, true);
+  };
   if (v.banner) main.append(banner(v.banner, v.banner.tone, retry));
   for (const w of v.warnings || []) main.append(banner({ ...w, retry: false }, 'warn', retry));
 
@@ -115,11 +123,12 @@ function view(v) {
 
   if (v.changes.length) {
     const sec = el('section', { class: 'changes' },
-      el('button', { type: 'button', class: 'changes-toggle', 'aria-expanded': String(changesOpen), onclick: () => { changesOpen = !changesOpen; render(); } },
-        el('span', {}, `前回からの変化（${v.changes.length}件・対応不要）`), el('span', { class: 'more-go' }, changesOpen ? '閉じる' : '開く'))
+      el('button', { type: 'button', class: 'changes-toggle', 'aria-expanded': String(changesOpen), onclick: () => { changesOpen = !changesOpen; render({ animate: false }); } },
+        el('span', {}, `前回からの変化（${v.changes.length}件・対応不要）`),
+        el('span', { class: 'more-go' }, changesOpen ? '閉じる' : '開く', el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))
     );
     if (changesOpen) {
-      sec.append(el('ul', {}, v.changes.map((c) => el('li', {}, c.本文, '　', sourceLink(c.原典, '原典')))));
+      sec.append(el('ul', { class: 'reveal' }, v.changes.map((c) => el('li', {}, c.本文, '　', sourceLink(c.原典, '原典')))));
     }
     main.append(sec);
   }
@@ -128,10 +137,21 @@ function view(v) {
   return main;
 }
 
-async function render() {
-  const res = await load();
+let animateNext = true;
+
+// 読み込み・状態切替のときだけ登場アニメーションを付ける。開閉では付けない（読み直しの邪魔になるため）。
+async function render({ animate = true } = {}) {
+  paint(await load(), animate);
+}
+
+function paint(res, animate) {
   const v = buildView(res, todayJST());
-  document.getElementById('app').replaceChildren(view(v));
+  animateNext = animate;
+  const node = view(v);
+  if (animate) {
+    node.querySelectorAll('.head, .banner, .zero, .card, .more, .changes').forEach((n, i) => n.style.setProperty('--i', i));
+  }
+  document.getElementById('app').replaceChildren(node);
 }
 
 render();

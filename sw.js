@@ -1,5 +1,5 @@
 // 静的ファイルだけをキャッシュする。/api/ は③で追加するが、キャッシュしない。
-const CACHE = 'ams-v0.1.0';
+const CACHE = 'ams-v0.2.0';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/view.js', 'js/mock.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
