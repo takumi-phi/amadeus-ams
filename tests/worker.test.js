@@ -141,7 +141,15 @@ test('2ページ目で終われば hasMore=false', async () => {
 test('config.js は live に差し替える。静的ファイルにはCSPなどの守りを付ける', async () => {
   const t = await jwt();
   const c = await handle(req('/js/config.js', t), env(), { fetchImpl: fakeFetch(), now: NOW });
-  assert.match(await c.text(), /MODE = 'live'/);
+  const ct = await c.text();
+  assert.match(ct, /MODE = 'live'/);
+  assert.match(ct, /HOME_URL = ""/, '入口が未設定なら空');
+  const c2 = await handle(req('/js/config.js', t), env({ NOTION_HOME_URL: 'https://example.com/home' }), { fetchImpl: fakeFetch(), now: NOW });
+  assert.match(await c2.text(), /HOME_URL = "https:\/\/example.com\/home"/);
+  for (const bad of ['javascript:alert(1)', 'https://x.example/"+alert(1)+"', 'http://example.com']) {
+    const c3 = await handle(req('/js/config.js', t), env({ NOTION_HOME_URL: bad }), { fetchImpl: fakeFetch(), now: NOW });
+    assert.match(await c3.text(), /HOME_URL = ""/, bad);
+  }
   const a = await handle(req('/', t), env(), { fetchImpl: fakeFetch(), now: NOW });
   assert.equal(a.status, 200);
   assert.match(a.headers.get('Content-Security-Policy'), /frame-ancestors 'none'/);

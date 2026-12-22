@@ -44,7 +44,9 @@ export async function handle(request, env, deps = {}) {
   if (url.pathname.startsWith('/api/')) return textRes('Not Found', 404);
 
   if (url.pathname === '/js/config.js') {
-    return secure(new Response("export const MODE = 'live';\n", { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } }), { noStore: true });
+    const home = /^https:\/\/[^\s"'\\<>]+$/.test(env.NOTION_HOME_URL || '') ? env.NOTION_HOME_URL : '';
+    const body = `export const MODE = 'live';\nexport const HOME_URL = ${JSON.stringify(home)};\n`;
+    return secure(new Response(body, { headers: { 'Content-Type': 'text/javascript; charset=utf-8' } }), { noStore: true });
   }
 
   return secure(await env.ASSETS.fetch(request));

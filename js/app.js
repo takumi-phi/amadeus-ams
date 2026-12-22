@@ -1,9 +1,11 @@
 import { buildView, jpDate, jpTime } from './view.js';
 import { SCENARIOS, mockResponse } from './mock.js';
-import { MODE } from './config.js';
+import { MODE, HOME_URL } from './config.js';
 
 // ②（GitHub Pages）は架空データだけを読む。③（Cloudflare・本人認証の内側）は /api/today を読む。
 const LIVE = MODE === 'live';
+// 社長室（Notion）への入口。③では Worker が設定値から渡す。https 以外は使わない
+const HOME = typeof HOME_URL === 'string' && /^https:\/\//.test(HOME_URL) ? HOME_URL : '';
 function todayJST() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -70,7 +72,7 @@ function banner(b, tone, onRetry) {
     el('div', { class: 'banner-body' }, b.body),
     b.retry ? el('div', { class: 'banner-actions' },
       el('button', { type: 'button', class: 'btn', onclick: (e) => onRetry(e.currentTarget) }, el('span', { class: 'btn-spin', 'aria-hidden': 'true' }), el('span', { class: 'btn-label' }, '再試行')),
-      LIVE ? null : el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
+      HOME ? sourceLink(HOME, 'Notionの社長室を開く') : LIVE ? null : el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
     ) : null
   );
 }
@@ -138,8 +140,9 @@ function view(v) {
   main.append(list);
 
   if (v.restCount > 0) {
-    main.append(el('div', { class: 'more' },
-      el('span', {}, `ほか${v.restCount}件の本人対応`), el('span', { class: 'more-go' }, '原典で確認 ›')));
+    const moreAttrs = HOME ? { class: 'more', href: HOME, target: '_blank', rel: 'noopener noreferrer' } : { class: 'more' };
+    main.append(el(HOME ? 'a' : 'div', moreAttrs,
+      el('span', {}, `ほか${v.restCount}件の本人対応`), el('span', { class: 'more-go' }, HOME ? '社長室で確認 ›' : '原典で確認 ›')));
   }
 
   if (v.changes.length) {
