@@ -1,6 +1,6 @@
-// 静的ファイルだけをキャッシュする。/api/ は③で追加するが、キャッシュしない。
-const CACHE = 'ams-v0.3.1';
-const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/view.js', 'js/mock.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png'];
+// 静的ファイルだけをキャッシュする。/api/（③の本文）はキャッシュしない＝端末に本文を残さない。
+const CACHE = 'ams-v0.4.0';
+const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/view.js', 'js/mock.js', 'js/config.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

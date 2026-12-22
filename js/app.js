@@ -1,7 +1,9 @@
 import { buildView, jpDate, jpTime } from './view.js';
 import { SCENARIOS, mockResponse } from './mock.js';
+import { MODE } from './config.js';
 
-// 試作（②）は架空データだけを読む。③では load() をサーバー経由の取得に差し替える。
+// ②（GitHub Pages）は架空データだけを読む。③（Cloudflare・本人認証の内側）は /api/today を読む。
+const LIVE = MODE === 'live';
 function todayJST() {
   return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
@@ -11,7 +13,18 @@ let scenario = SCENARIOS.some((s) => s.id === params.get('s')) ? params.get('s')
 let changesOpen = false;
 
 async function load() {
-  return mockResponse(scenario, todayJST());
+  if (!LIVE) return mockResponse(scenario, todayJST());
+  const fetchedAt = new Date().toISOString();
+  try {
+    // 認証切れのとき Access はログイン画面へ転送する。追いかけずに「認証切れ」として扱う
+    const r = await fetch('./api/today', { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
+    if (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403) return { ok: false, fetchedAt, authExpired: true };
+    const body = await r.json();
+    if (!r.ok || !body || body.ok !== true) return { ok: false, fetchedAt, error: body && body.error };
+    return body;
+  } catch {
+    return { ok: false, fetchedAt };
+  }
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -57,7 +70,7 @@ function banner(b, tone, onRetry) {
     el('div', { class: 'banner-body' }, b.body),
     b.retry ? el('div', { class: 'banner-actions' },
       el('button', { type: 'button', class: 'btn', onclick: (e) => onRetry(e.currentTarget) }, el('span', { class: 'btn-spin', 'aria-hidden': 'true' }), el('span', { class: 'btn-label' }, '再試行')),
-      el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
+      LIVE ? null : el('span', { class: 'src-off' }, 'Notion社長室を開く（試作では無効）')
     ) : null
   );
 }
@@ -80,7 +93,7 @@ function card(item, i) {
 
 function view(v) {
   const main = el('main', { class: animateNext ? 'wrap enter' : 'wrap' });
-  main.append(switcher());
+  if (!LIVE) main.append(switcher());
 
   main.append(el('header', { class: 'head' },
     el('div', { class: 'head-row' }, el('span', { class: 'brand' }, 'AMS｜社長室'), fetchChip(v)),
@@ -98,6 +111,8 @@ function view(v) {
     btn.querySelector('.btn-label').textContent = '再取得中…';
     // 取得と最短表示時間の両方を待ってから描き直す（先に描くとボタンごと消えて、押した手応えがなくなる）
     const [res] = await Promise.all([load(), new Promise((r) => setTimeout(r, 450))]);
+    // 認証が切れていたら読み込み直して、Access のログインに進む
+    if (res.authExpired) { location.reload(); return; }
     paint(res, true);
   };
   if (v.banner) main.append(banner(v.banner, v.banner.tone, retry));
@@ -139,7 +154,7 @@ function view(v) {
     main.append(sec);
   }
 
-  main.append(el('footer', { class: 'foot' }, '表示は読み取り専用。リンクを開いても承認・完了にはならない。架空データによる試作。'));
+  main.append(el('footer', { class: 'foot' }, LIVE ? '表示は読み取り専用。NotionのAMS日次DBの直近7日分を、本人認証の内側で読む。リンクを開いても承認・完了にはならない。' : '表示は読み取り専用。リンクを開いても承認・完了にはならない。架空データによる試作。'));
   return main;
 }
 
@@ -152,6 +167,7 @@ async function render({ animate = true } = {}) {
 
 function paint(res, animate) {
   const v = buildView(res, todayJST());
+  if (res.authExpired && v.banner) v.banner = { ...v.banner, title: '認証が切れました', body: '「再試行」でログインし直してください。本文は表示していません。「対応なし」ではありません。' };
   animateNext = animate;
   const node = view(v);
   if (animate) {

@@ -1,9 +1,9 @@
 {
   "name": "amadeus-ams",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "AMS 社長室ホームの画面試作（架空データのみ）",
+  "description": "AMS 社長室ホーム。②GitHub Pages＝架空データ、③Cloudflare Workers＝本人認証の内側で実データ",
   "scripts": {
     "test": "node --test \"tests/**/*.test.js\""
   }

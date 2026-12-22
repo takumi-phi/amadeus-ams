@@ -1,0 +1,12 @@
+.git
+.gitignore
+.assetsignore
+.nojekyll
+node_modules
+worker
+tests
+docs
+wrangler.toml
+package.json
+package-lock.json
+README.md

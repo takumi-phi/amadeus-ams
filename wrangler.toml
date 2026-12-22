@@ -1,0 +1,10 @@
+# AMS ③ 読み取り専用版（Cloudflare Workers）
+# 秘密・個人の設定値はここに書かない。Cloudflare のダッシュボードで設定する（docs/deploy-live.md）。
+name = "amadeus-ams"
+main = "worker/index.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "./"
+binding = "ASSETS"
+run_worker_first = true

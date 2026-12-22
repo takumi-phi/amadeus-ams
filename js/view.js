@@ -61,6 +61,9 @@ export function buildView(res, today) {
   if (noSource.length) {
     incomplete.push({ title: `原典リンクのない項目を${noSource.length}件表示していません`, body: '原典で確かめられない項目は表示しない決まりです。' });
   }
+  if (res.hasMore) {
+    incomplete.push({ title: '一度に読み切れませんでした', body: '直近7日分の行が多すぎて、すべては読めていません。一覧に含まれていない案件があります。' });
+  }
   const declared = declaredCount(record);
   if (declared !== null && dayRecords.length === 1 && declared !== candidates.length) {
     incomplete.push({ title: '件数が生成記録と合いません', body: `生成記録は本人対応${declared}件、読み取れたのは${candidates.length}件です。取りこぼしの可能性があります。` });
