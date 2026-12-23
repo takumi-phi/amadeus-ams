@@ -167,3 +167,31 @@ test('mapPage：https以外の原典は捨て、日時は日付に丸める', ()
   assert.equal(m.対象日, '2026-12-21');
   assert.equal(m.順位, undefined);
 });
+
+test('403 は見直す設定の名前だけを出し、値は出さない', async () => {
+  const cases = [
+    [null, {}, 'Access (no_token)'],
+    [await jwt({ email: 'someone@example.com' }), {}, 'ALLOWED_EMAIL (email)'],
+    [await jwt(), { ACCESS_AUD: 'other' }, 'ACCESS_AUD (aud)'],
+    [await jwt(), { ACCESS_TEAM_DOMAIN: 'wrong.cloudflareaccess.com' }, 'ACCESS_TEAM_DOMAIN (certs)'],
+    [await jwt({ iss: 'https://old.cloudflareaccess.com' }), {}, 'ACCESS_TEAM_DOMAIN (iss)']
+  ];
+  for (const [t, over, want] of cases) {
+    resetCertCache();
+    const r = await handle(req('/', t), env(over), { fetchImpl: fakeFetch(), now: NOW });
+    assert.equal(r.status, 403);
+    const body = await r.text();
+    assert.equal(body, 'Forbidden\ncheck: ' + want);
+    for (const secret of ['someone@', EMAIL, AUD, 'secret-fictional']) assert.ok(!body.includes(secret));
+  }
+});
+
+test('設定値の前後の空白・https://・末尾の / は無視する。別人は通さない', async () => {
+  const over = { ALLOWED_EMAIL: ` ${EMAIL.toUpperCase()}\n`, ACCESS_AUD: ` ${AUD} `, ACCESS_TEAM_DOMAIN: ` https://${TEAM}/ ` };
+  const ok = await handle(req('/api/today', await jwt()), env(over), { fetchImpl: fakeFetch(), now: NOW });
+  assert.equal(ok.status, 200);
+  const ng = await handle(req('/api/today', await jwt({ email: 'someone@example.com' })), env(over), { fetchImpl: fakeFetch(), now: NOW });
+  assert.equal(ng.status, 403);
+  const blank = await handle(req('/', await jwt()), env({ ALLOWED_EMAIL: '  ' }), { fetchImpl: fakeFetch(), now: NOW });
+  assert.equal(blank.status, 503, '空白だけの設定は未設定として扱う');
+});

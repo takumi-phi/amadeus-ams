@@ -20,12 +20,28 @@ function secure(res, { noStore = false } = {}) {
 const jsonRes = (obj, status = 200) => secure(new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } }), { noStore: true });
 const textRes = (s, status) => secure(new Response(s, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8' } }), { noStore: true });
 
-export async function handle(request, env, deps = {}) {
+// 貼り付けで混ざりやすい前後の空白と、ドメインの https:// や末尾の / を落とす
+export function cleanEnv(env) {
+  const out = { ...env, ASSETS: env.ASSETS };
+  for (const k of [...REQUIRED, 'NOTION_HOME_URL']) if (typeof env[k] === 'string') out[k] = env[k].trim();
+  if (out.ACCESS_TEAM_DOMAIN) out.ACCESS_TEAM_DOMAIN = out.ACCESS_TEAM_DOMAIN.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+  return out;
+}
+
+// 403 のとき、どの設定を見直すかだけを出す。値（メール・AUDなど）は出さない
+const CHECK = {
+  no_token: 'Access', malformed: 'Access', alg: 'Access', exp: 'Access', nbf: 'Access',
+  certs: 'ACCESS_TEAM_DOMAIN', kid: 'ACCESS_TEAM_DOMAIN', signature: 'ACCESS_TEAM_DOMAIN', iss: 'ACCESS_TEAM_DOMAIN',
+  aud: 'ACCESS_AUD', email: 'ALLOWED_EMAIL'
+};
+
+export async function handle(request, rawEnv, deps = {}) {
+  const env = cleanEnv(rawEnv);
   // 設定が欠けていたら何も返さない（fail closed）
   if (REQUIRED.some((k) => !env[k])) return textRes('AMS: not configured', 503);
 
   const who = await verifyAccess(request, env, deps);
-  if (!who.ok) return textRes('Forbidden', 403);
+  if (!who.ok) return textRes(`Forbidden\ncheck: ${CHECK[who.reason] || 'Access'} (${who.reason})`, 403);
 
   const url = new URL(request.url);
   if (request.method !== 'GET' && request.method !== 'HEAD') return textRes('Method Not Allowed', 405);
