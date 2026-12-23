@@ -3,6 +3,8 @@
 name = "amadeus-ams"
 main = "worker/index.js"
 compatibility_date = "2026-12-01"
+# ダッシュボードで入れた変数を、GitHubからの自動デプロイで消さない
+keep_vars = true
 
 [assets]
 directory = "./"
