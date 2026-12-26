@@ -10,3 +10,6 @@ wrangler.toml
 package.json
 package-lock.json
 README.md
+CHANGELOG.md
+CLAUDE.md
+.github
