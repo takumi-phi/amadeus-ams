@@ -1,6 +1,6 @@
 {
   "name": "amadeus-ams",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "AMS 社長室ホーム。②GitHub Pages＝架空データ、③Cloudflare Workers＝本人認証の内側で実データ",
