@@ -18,6 +18,7 @@
 | `js/mock.js` | 架空データ（DBの列と同じ形） |
 | `js/app.js` | 描画。`js/config.js` の MODE が 'mock' なら架空データ、'live' なら `/api/today` を読む |
 | `js/config.js` | 動作モード。リポジトリでは 'mock'。③では Worker が 'live' に差し替えて返す |
+| `js/version.js` | 画面の下に出す版 |
 | `worker/` | ③の Cloudflare Worker。Access の署名を検証し、Notion の AMS日次 を照会だけして固定列で返す |
 | `sw.js` | 静的ファイルのみキャッシュ（ネットワーク優先）。`/api/` はキャッシュしない |
 

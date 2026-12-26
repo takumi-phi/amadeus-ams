@@ -1,6 +1,7 @@
 import { buildView, jpDate, jpTime } from './view.js';
 import { SCENARIOS, mockResponse } from './mock.js';
 import { MODE, HOME_URL } from './config.js';
+import { VERSION } from './version.js';
 
 // ②（GitHub Pages）は架空データだけを読む。③（Cloudflare・本人認証の内側）は /api/today を読む。
 const LIVE = MODE === 'live';
@@ -157,7 +158,7 @@ function view(v) {
     main.append(sec);
   }
 
-  main.append(el('footer', { class: 'foot' }, LIVE ? '表示は読み取り専用。NotionのAMS日次DBの直近7日分を、本人認証の内側で読む。リンクを開いても承認・完了にはならない。' : '表示は読み取り専用。リンクを開いても承認・完了にはならない。架空データによる試作。'));
+  main.append(el('footer', { class: 'foot' }, LIVE ? '表示は読み取り専用。NotionのAMS日次DBの直近7日分を、本人認証の内側で読む。リンクを開いても承認・完了にはならない。' : '表示は読み取り専用。リンクを開いても承認・完了にはならない。架空データによる試作。', ` 版：${VERSION}`));
   return main;
 }
 
