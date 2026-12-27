@@ -1,4 +1,4 @@
-import { buildView, jpDate, jpTime } from './view.js';
+import { buildView, jpDate, jpTime, TOP_N } from './view.js';
 import { SCENARIOS, mockResponse } from './mock.js';
 import { MODE, HOME_URL } from './config.js';
 
@@ -13,6 +13,8 @@ function todayJST() {
 const params = new URLSearchParams(location.search);
 let scenario = SCENARIOS.some((s) => s.id === params.get('s')) ? params.get('s') : 'normal';
 let changesOpen = false;
+let restOpen = false;
+let lastRes = null; // 直前の取得結果。残件の開閉では読み直さず、これで描き直す（端末には保存しない）
 
 async function load() {
   if (!LIVE) return mockResponse(scenario, todayJST());
@@ -140,9 +142,22 @@ function view(v) {
   main.append(list);
 
   if (v.restCount > 0) {
-    const moreAttrs = HOME ? { class: 'more', href: HOME, target: '_blank', rel: 'noopener noreferrer' } : { class: 'more' };
-    main.append(el(HOME ? 'a' : 'div', moreAttrs,
-      el('span', {}, `ほか${v.restCount}件の本人対応`), el('span', { class: 'more-go' }, HOME ? '社長室で確認 ›' : '原典で確認 ›')));
+    // 4件目以降は画面の中で開く。社長室への転記に頼らず、全件の原典に行けるようにする
+    const sec = el('section', { class: 'rest' },
+      el('button', { type: 'button', class: 'more', 'aria-expanded': String(restOpen), onclick: () => { restOpen = !restOpen; paint(lastRes, false); document.querySelector('.more')?.focus({ preventScroll: true }); } },
+        el('span', {}, `ほか${v.restCount}件の本人対応`),
+        el('span', { class: 'more-go' }, restOpen ? '閉じる' : '開く', el('span', { class: 'chev', 'aria-hidden': 'true' }, '›')))
+    );
+    if (restOpen) {
+      sec.append(el('ol', { class: v.status === 'stale' ? 'rest-list reveal stale' : 'rest-list reveal', start: TOP_N + 1 }, v.rest.map((item, i) => el('li', {},
+        el('div', { class: 'card-head' },
+          el('span', { class: 'kubun' }, `${TOP_N + 1 + i}　${item.区分}`),
+          item.dueLabel ? el('span', { class: item.dueLabel === '期限切れ' ? 'due due-over' : 'due' }, item.dueLabel) : null),
+        el('p', { class: 'rest-text' }, item.本文),
+        sourceLink(item.原典)))));
+      if (HOME) sec.append(sourceLink(HOME, 'Notionの社長室を開く'));
+    }
+    main.append(sec);
   }
 
   if (v.changes.length) {
@@ -169,6 +184,7 @@ async function render({ animate = true } = {}) {
 }
 
 function paint(res, animate) {
+  lastRes = res;
   const v = buildView(res, todayJST());
   if (res.authExpired && v.banner) v.banner = { ...v.banner, title: '認証が切れました', body: '「再試行」でログインし直してください。本文は表示していません。「対応なし」ではありません。' };
   animateNext = animate;

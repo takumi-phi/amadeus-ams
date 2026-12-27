@@ -98,6 +98,7 @@ export function buildView(res, today) {
     banner,
     warnings,
     top: top.map(decorate(today)),
+    rest: rest.map(decorate(today)),
     restCount: rest.length,
     changes,
     isZero,

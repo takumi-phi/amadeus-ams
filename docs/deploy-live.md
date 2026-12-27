@@ -27,7 +27,7 @@ Cloudflare Worker（worker/index.js）
 | `ACCESS_TEAM_DOMAIN` | テキスト | `<チーム名>.cloudflareaccess.com` |
 | `ACCESS_AUD` | テキスト | Access アプリケーションの AUD タグ |
 | `ALLOWED_EMAIL` | テキスト | 通してよいメールアドレス（1つ） |
-| `NOTION_HOME_URL` | テキスト（任意） | 「ほか N件」と取得失敗時の入口にする社長室ページのURL（https のみ）。なくても動く |
+| `NOTION_HOME_URL` | テキスト（任意） | 取得失敗時と、「ほか N件」を開いた一番下の入口にする社長室ページのURL（https のみ）。なくても動く |
 
 ## 手順
 
