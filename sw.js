@@ -1,5 +1,5 @@
 // 静的ファイルだけをキャッシュする。/api/（③の本文）はキャッシュしない＝端末に本文を残さない。
-const CACHE = 'ams-v0.6.0';
+const CACHE = 'ams-v0.6.1';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'css/nixie.css', 'js/app.js', 'js/view.js', 'js/mock.js', 'js/config.js', 'js/nixie.js', 'js/theme.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
